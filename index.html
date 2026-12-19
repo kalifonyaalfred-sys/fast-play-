@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" data-theme="sky">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fast Play</title>
+<meta name="description" content="Fast Play – download music, play it offline, share it with friends.">
+<meta name="theme-color" content="#06121b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fast Play">
+<link rel="stylesheet" href="app.css">
+<script>
+  // apply saved colour theme before first paint
+  try { var t = JSON.parse(localStorage.getItem('fp_theme')); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+</script>
+</head>
+<body>
+  <div id="welcome" class="screen welcome" hidden></div>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand"><img src="icon-192.png" alt="" width="32" height="32"><span>Fast <em>Play</em></span></div>
+      <button id="menuBtn" class="icon" aria-label="Menu" aria-haspopup="true"></button>
+    </header>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+    <div class="searchrow">
+      <input id="search" class="field" type="search" placeholder="Search songs" autocomplete="off">
+      <button id="addBtn" class="btn"></button>
+    </div>
+    <div id="banner" hidden></div>
+    <main id="list"></main>
+
+    <div id="mini" class="mini" hidden></div>
+  </div>
+
+  <section id="player" hidden></section>
+  <div id="sheetRoot"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input id="filePick" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.mp4,.webm,.3gp,.amr" multiple hidden>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

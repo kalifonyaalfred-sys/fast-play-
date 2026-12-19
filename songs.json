@@ -1,0 +1,29 @@
+[
+  {
+    "id": "demo-sunrise-run",
+    "title": "Sunrise Run",
+    "artist": "Fast Play Demo",
+    "url": "sunrise-run.wav",
+    "duration": 14.5,
+    "size": 641460,
+    "mime": "audio/wav"
+  },
+  {
+    "id": "demo-midnight-drive",
+    "title": "Midnight Drive",
+    "artist": "Fast Play Demo",
+    "url": "midnight-drive.wav",
+    "duration": 20.0,
+    "size": 882020,
+    "mime": "audio/wav"
+  },
+  {
+    "id": "demo-pixel-parade",
+    "title": "Pixel Parade",
+    "artist": "Fast Play Demo",
+    "url": "pixel-parade.wav",
+    "duration": 9.6,
+    "size": 423404,
+    "mime": "audio/wav"
+  }
+]
