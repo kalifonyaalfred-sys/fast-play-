@@ -216,12 +216,18 @@ async function wipeUserData(uid) {
 }
 
 /* ───────── admin ───────── */
+export let adminError = '';   // why the last admin check failed (shown on the admin page)
 export async function adminIsAllowed() {
+  adminError = '';
   if (!isCloud) return true;
-  if (!(await init())) return false;
-  const email = auth.currentUser?.email;
-  if (!email) return false;
-  try { return (await db.collection('admins').doc(email).get()).exists; } catch { return false; }
+  if (!(await init())) { adminError = 'Could not load the Firebase scripts (check your connection)'; return false; }
+  const email = (auth.currentUser?.email || '').toLowerCase();
+  if (!email) { adminError = 'Not signed in'; return false; }
+  try {
+    const d = await db.collection('admins').doc(email).get({ source: 'server' });   // never trust a cached answer
+    if (!d.exists) adminError = 'No document with this ID in the admins collection';
+    return d.exists;
+  } catch (e) { adminError = (e.code || 'error') + ': ' + (e.message || ''); console.warn(e); return false; }
 }
 
 export async function saveAdsConfig(cfg) {
