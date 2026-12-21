@@ -2,12 +2,14 @@
 //  • Firebase configured  → real Google / email accounts, cloud restore, shared catalog, admin login
 //  • Firebase not set up  → DEMO MODE: local profile / guest, catalog + ad settings kept on this device
 
-import { firebaseConfig } from './config.js';
+import { firebaseConfig, STORAGE_ENABLED } from './config.js';
 
 export const isCloud = !!(firebaseConfig && firebaseConfig.apiKey && firebaseConfig.projectId);
+// true only when Firebase is connected AND Storage has been switched on (paid Blaze plan)
+export const storageOn = isCloud && STORAGE_ENABLED === true;
 
 const V = '10.12.2';
-const SDK = ['app', 'auth', 'firestore', 'storage'].map(n => `https://www.gstatic.com/firebasejs/${V}/firebase-${n}-compat.js`);
+const SDK = ['app', 'auth', 'firestore', ...(storageOn ? ['storage'] : [])].map(n => `https://www.gstatic.com/firebasejs/${V}/firebase-${n}-compat.js`);
 
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
@@ -34,7 +36,7 @@ export function init() {
       for (const s of SDK) await loadScript(s);   // sequential: app first
       fb = window.firebase;
       if (!fb.apps.length) fb.initializeApp(firebaseConfig);
-      auth = fb.auth(); db = fb.firestore(); st = fb.storage();
+      auth = fb.auth(); db = fb.firestore(); st = storageOn ? fb.storage() : null;
       try { await db.enablePersistence({ synchronizeTabs: true }); } catch {}
       try { await auth.getRedirectResult(); } catch {}
       return true;
@@ -174,10 +176,11 @@ export async function patchDownload(uid, id, patch) {
 export async function removeDownload(uid, id, uploaded) {
   await needCloud();
   try { await dl(uid).doc(id).delete(); } catch (e) { console.warn(e); }
-  if (uploaded) { try { await st.ref(`users/${uid}/music/${id}`).delete(); } catch {} }
+  if (uploaded && st) { try { await st.ref(`users/${uid}/music/${id}`).delete(); } catch {} }
 }
 export async function uploadUserFile(uid, id, file, onProgress) {
   await needCloud();
+  if (!st) { const e = new Error('Cloud backup of uploads is not switched on'); e.code = 'fp/no-storage'; throw e; }
   const ref = st.ref(`users/${uid}/music/${id}`);
   const task = ref.put(file, { contentType: file.type || 'audio/mpeg' });
   task.on('state_changed', s => onProgress && onProgress(s.bytesTransferred / s.totalBytes));
@@ -204,10 +207,12 @@ async function wipeUserData(uid) {
     snap.docs.forEach(d => batch.delete(d.ref));
     await batch.commit();
   } catch (e) { console.warn(e); }
-  try {
-    const list = await st.ref(`users/${uid}/music`).listAll();
-    await Promise.all(list.items.map(i => i.delete().catch(() => {})));
-  } catch (e) { console.warn(e); }
+  if (st) {
+    try {
+      const list = await st.ref(`users/${uid}/music`).listAll();
+      await Promise.all(list.items.map(i => i.delete().catch(() => {})));
+    } catch (e) { console.warn(e); }
+  }
 }
 
 /* ───────── admin ───────── */
@@ -230,6 +235,7 @@ export async function adminAddSong({ title, artist, url, file, duration }, onPro
     await needCloud();
     let finalUrl = url, size = 0, mime = '';
     if (file) {
+      if (!st) throw new Error('File upload needs Firebase Storage (paid Blaze plan). Paste a direct audio link instead.');
       const ref = st.ref(`songs/${id}-${file.name.replace(/[^\w.\-]+/g, '_')}`);
       const task = ref.put(file, { contentType: file.type || 'audio/mpeg' });
       task.on('state_changed', s => onProgress && onProgress(s.bytesTransferred / s.totalBytes));

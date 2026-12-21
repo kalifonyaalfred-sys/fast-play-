@@ -173,11 +173,11 @@ async function save() {
 async function drawSongs() {
   const m = $('#aMain');
   m.innerHTML = `<div class="card"><h3>Add a song to the online library</h3>
-    <p>${cloud.isCloud ? 'Upload an audio file, or paste a direct link to one. Everyone sees it in the Online tab.' : 'Demo mode: paste a direct link to an audio file (it must allow cross-origin downloads).'}</p>
+    <p>${cloud.storageOn ? 'Upload an audio file, or paste a direct link to one. Everyone sees it in the Online tab.' : cloud.isCloud ? 'Paste a direct link to an audio file (it must allow cross-origin downloads). Everyone sees it in the Online tab. File upload is off on the free Firebase plan.' : 'Demo mode: paste a direct link to an audio file (it must allow cross-origin downloads).'}</p>
     <form id="songForm"><label class="l">Title</label><input class="field" name="title" required placeholder="Song title">
     <label class="l">Artist</label><input class="field" name="artist" placeholder="Artist name">
-    ${cloud.isCloud ? `<label class="l">Audio file</label><input class="field" name="file" type="file" accept="audio/*">` : ''}
-    <label class="l">${cloud.isCloud ? 'Or direct audio link' : 'Direct audio link'}</label><input class="field" name="url" type="url" placeholder="https://…/song.mp3">
+    ${cloud.storageOn ? `<label class="l">Audio file</label><input class="field" name="file" type="file" accept="audio/*">` : ''}
+    <label class="l">${cloud.storageOn ? 'Or direct audio link' : 'Direct audio link'}</label><input class="field" name="url" type="url" placeholder="https://…/song.mp3">
     <div class="progress" id="upProg" hidden><i></i></div>
     <button class="btn full" style="margin-top:14px" id="songBtn">Add song</button></form></div>
     <div class="card"><h3>Library</h3><div id="songList"><p class="muted">Loading…</p></div></div>`;

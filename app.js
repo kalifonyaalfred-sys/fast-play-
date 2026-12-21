@@ -605,7 +605,7 @@ async function importFiles(files, source) {
     }, f);
     added++;
     await refreshTracks();
-    if (source === 'uploaded' && isCloudUser()) await uploadToCloud(rec, f);
+    if (source === 'uploaded' && isCloudUser() && cloud.storageOn) await uploadToCloud(rec, f);
   }
   await refreshTracks(); render();
   if (added) toast0(`${added} song${added > 1 ? 's' : ''} added${dup ? ` · ${dup} already in your library` : ''}`);
@@ -622,7 +622,7 @@ async function uploadToCloud(rec, blob) {
 }
 
 async function syncPending() {
-  if (!isCloudUser() || !navigator.onLine) return;
+  if (!isCloudUser() || !cloud.storageOn || !navigator.onLine) return;
   const pending = state.all.filter(t => t.cloudPending && t.source === 'uploaded' && !t.trashedAt);
   for (const t of pending) { const blob = await store.getBlob(t.key); if (blob) await uploadToCloud(t, blob); }
   if (pending.length) { await refreshTracks(); renderList(); }
@@ -931,8 +931,10 @@ async function doLogout() {
   const u = state.user;
   if (u.mode === 'firebase') {
     await syncPending();
-    const unsynced = state.all.filter(t => t.cloudPending && !t.trashedAt).length;
-    const ok = await confirmBox('Log out?', `Songs downloaded with this account will be removed from this phone and restored the next time you sign in${unsynced ? `.<br><br><b>${unsynced} uploaded song${unsynced > 1 ? 's have' : ' has'} not synced yet and would be lost.</b>` : '.'}`, 'Log out', true);
+    // uploaded songs are only backed up when cloud Storage is on; otherwise they exist on this phone only
+    const unsynced = state.all.filter(t => !t.trashedAt && t.source === 'uploaded' && (cloud.storageOn ? t.cloudPending : true)).length;
+    const why = cloud.storageOn ? 'not synced yet' : 'only on this phone (not backed up)';
+    const ok = await confirmBox('Log out?', `Songs downloaded with this account will be removed from this phone and restored the next time you sign in${unsynced ? `.<br><br><b>${unsynced} uploaded song${unsynced > 1 ? 's are' : ' is'} ${why} and would be lost.</b>` : '.'}`, 'Log out', true);
     if (!ok) return;
     await store.deleteOwner(owner());
   } else if (u.mode === 'guest') {
