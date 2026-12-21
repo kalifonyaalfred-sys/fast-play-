@@ -51,7 +51,7 @@ function showPassword() {
 async function afterSignIn() {
   if (await cloud.adminIsAllowed()) { adminEmail = cloud.cachedUser()?.email || ''; open(); }
   else {
-    const g = gate(`<h1 style="text-align:center;margin:0">Not an admin</h1><div class="notice"><b>${esc(cloud.cachedUser()?.email || 'This account')}</b> is not on the admin list. In Firebase → Firestore, create a document with ID <code>${esc(cloud.cachedUser()?.email || 'your@email')}</code> in a collection named <code>admins</code>, then sign in again.</div><div class="notice" style="margin-top:10px"><b>Reason:</b> ${esc(cloud.adminError || 'unknown')}</div><button class="btn full" id="bk">Use a different account</button>`);
+    const g = gate(`<h1 style="text-align:center;margin:0">Not an admin</h1><div class="notice"><b>${esc(cloud.cachedUser()?.email || 'This account')}</b> is not on the admin list. In Firebase → Firestore, create a document with ID <code>${esc(cloud.cachedUser()?.email || 'your@email')}</code> in a collection named <code>admins</code>, then sign in again.</div><div class="notice" style="margin-top:10px"><b>Reason:</b> ${esc(cloud.adminError || 'unknown')}<br><small style="opacity:.8;word-break:break-all">${esc(cloud.adminInfo || '')}</small></div><button class="btn full" id="bk">Use a different account</button>`);
     $('#bk', g).onclick = async () => { await cloud.signOut(); showGate(); };
   }
 }

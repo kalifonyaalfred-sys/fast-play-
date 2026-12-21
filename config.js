@@ -29,7 +29,7 @@ export const ADMIN_PIN_SHA256 = "f6903a126cfb9fc6c0d18a26461f3cc74b256dc2be0a14c
 
 export const APP = {
   name: "Fast Play",
-  version: "1.3.2",
+  version: "1.3.3",
   // Trash is emptied automatically after this many days
   trashDays: 30
 };

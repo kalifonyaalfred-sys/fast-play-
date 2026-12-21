@@ -217,12 +217,14 @@ async function wipeUserData(uid) {
 
 /* ───────── admin ───────── */
 export let adminError = '';   // why the last admin check failed (shown on the admin page)
+export let adminInfo = '';    // exact values the check used (for troubleshooting)
 export async function adminIsAllowed() {
-  adminError = '';
+  adminError = ''; adminInfo = '';
   if (!isCloud) return true;
   if (!(await init())) { adminError = 'Could not load the Firebase scripts (check your connection)'; return false; }
   const email = (auth.currentUser?.email || '').toLowerCase();
   if (!email) { adminError = 'Not signed in'; return false; }
+  try { adminInfo = `project=${fb.app().options.projectId} | id=[${email}] length=${email.length} | codes=${[...email].some(c => c.charCodeAt(0) > 126 || c.charCodeAt(0) < 33) ? 'HAS odd characters' : 'plain'}`; } catch {}
   try {
     const d = await db.collection('admins').doc(email).get({ source: 'server' });   // never trust a cached answer
     if (!d.exists) adminError = 'No document with this ID in the admins collection';
