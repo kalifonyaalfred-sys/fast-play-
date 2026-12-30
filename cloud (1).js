@@ -217,12 +217,14 @@ async function wipeUserData(uid) {
 
 /* ───────── admin ───────── */
 export let adminError = '';   // why the last admin check failed (shown on the admin page)
+export let adminInfo = '';    // exact values the check used (for troubleshooting)
 export async function adminIsAllowed() {
-  adminError = '';
+  adminError = ''; adminInfo = '';
   if (!isCloud) return true;
   if (!(await init())) { adminError = 'Could not load the Firebase scripts (check your connection)'; return false; }
   const email = (auth.currentUser?.email || '').toLowerCase();
   if (!email) { adminError = 'Not signed in'; return false; }
+  try { adminInfo = `project=${fb.app().options.projectId} | id=[${email}] length=${email.length} | codes=${[...email].some(c => c.charCodeAt(0) > 126 || c.charCodeAt(0) < 33) ? 'HAS odd characters' : 'plain'}`; } catch {}
   try {
     const d = await db.collection('admins').doc(email).get({ source: 'server' });   // never trust a cached answer
     if (!d.exists) adminError = 'No document with this ID in the admins collection';
@@ -264,6 +266,52 @@ export async function adminAddSong({ title, artist, url, file, duration }, onPro
 export async function adminDeleteSong(id) {
   if (isCloud) { await needCloud(); await db.collection('songs').doc(id).delete(); }
   else LS.set('fp_local_songs', LS.get('fp_local_songs', []).filter(s => s.id !== id));
+}
+
+/* ───────── bulk import from a public GitHub repo of audio files ───────── */
+const AUDIO_EXT = /\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i;
+const MIME_BY_EXT = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', flac: 'audio/flac' };
+const nice = t => t.replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/(^|\s)\p{L}/gu, c => c.toUpperCase());
+// "artist-song-title.mp3" -> artist "Artist", title "Song Title".  No separator -> unknown artist.
+export function parseSongName(file) {
+  const base = file.replace(AUDIO_EXT, '').replace(/\s*\(\d+\)\s*$/, '').trim();
+  const m = base.match(/^(.+?)\s*[-_\u2013]\s*(.+)$/);
+  if (m) { const a = nice(m[1]), t = nice(m[2]); if (a && t) return { artist: a, title: t }; }
+  return { artist: 'Unknown artist', title: nice(base) || file };
+}
+export async function listRepoSongs(spec) {
+  const parts = String(spec || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/\/+$/, '').split('/');
+  if (parts.length < 2 || !parts[0] || !parts[1]) throw new Error('Type the repo as owner/name, for example kalifonyaalfred-sys/fast-play-music');
+  const [owner, repo] = parts;
+  const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/`, { headers: { Accept: 'application/vnd.github+json' } });
+  if (res.status === 404) throw new Error('Repo not found. Check the spelling and that the repo is Public.');
+  if (res.status === 403 || res.status === 429) throw new Error('GitHub is limiting requests right now. Try again in a few minutes.');
+  if (!res.ok) throw new Error('GitHub answered ' + res.status);
+  const base = repo.toLowerCase() === `${owner.toLowerCase()}.github.io` ? `https://${owner}.github.io/` : `https://${owner}.github.io/${repo}/`;
+  const have = new Set((await getCatalog()).map(x => String(x.url || '').toLowerCase()));
+  return (await res.json()).filter(f => f.type === 'file' && AUDIO_EXT.test(f.name)).map(f => {
+    const url = base + encodeURIComponent(f.name), { title, artist } = parseSongName(f.name);
+    return { name: f.name, url, title, artist, size: f.size || 0, mime: MIME_BY_EXT[f.name.split('.').pop().toLowerCase()] || 'audio/mpeg', exists: have.has(url.toLowerCase()) };
+  });
+}
+export async function adminAddSongs(items) {
+  const now = Date.now(), mk = (s, i) => ({ id: 's' + (now + i).toString(36) + Math.random().toString(36).slice(2, 6), title: s.title, artist: s.artist || 'Unknown artist', url: s.url, size: s.size || 0, mime: s.mime || '', duration: 0 });
+  if (isCloud) {
+    await needCloud();
+    for (let i = 0; i < items.length; i += 10) {           // small batches keep each write well inside Firestore's rule limits
+      const batch = db.batch();
+      items.slice(i, i + 10).forEach((s, j) => { const { id, ...doc } = mk(s, i + j); batch.set(db.collection('songs').doc(id), { ...doc, createdAt: fb.firestore.Timestamp.fromMillis(now - i - j) }); });
+      await batch.commit();
+    }
+  } else {
+    const list = LS.get('fp_local_songs', []);
+    items.forEach((s, i) => list.unshift({ ...mk(s, i), createdAt: now - i }));
+    LS.set('fp_local_songs', list);
+  }
+}
+export async function adminUpdateSong(id, { title, artist }) {
+  if (isCloud) { await needCloud(); await db.collection('songs').doc(id).update({ title, artist }); }
+  else LS.set('fp_local_songs', LS.get('fp_local_songs', []).map(x => x.id === id ? { ...x, title, artist } : x));
 }
 
 export async function adminSignInGoogle() { return signInGoogle(); }
